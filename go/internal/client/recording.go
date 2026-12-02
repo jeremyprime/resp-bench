@@ -134,6 +134,16 @@ func (c *RecordingClient) Get(key string) TimedResult {
 	})
 }
 
+// MGet is not simulated.
+func (c *RecordingClient) MGet([]string) TimedResult {
+	return TimedResult{Err: errors.New("recording driver does not support MGET")}
+}
+
+// MSet is not simulated.
+func (c *RecordingClient) MSet(map[string]string) TimedResult {
+	return TimedResult{Err: errors.New("recording driver does not support MSET")}
+}
+
 // Set simulates a SET.
 func (c *RecordingClient) Set(key string, value []byte) TimedResult {
 	return c.measure(func() (any, error) {

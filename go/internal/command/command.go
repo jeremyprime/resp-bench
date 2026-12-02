@@ -69,6 +69,47 @@ func (p pingCommand) Execute(c client.BenchmarkClient, _ KeySource) Result {
 	return Result{Name: p.name, LatencyMicros: r.LatencyMicros, Success: r.Success()}
 }
 
+// multiKeyCommand executes MGET or MSET with settings.keys_per_call keys per call and an
+// optional settings.hash_tag that puts every key in one cluster slot (as the Java engine).
+type multiKeyCommand struct {
+	base
+	n     int
+	tag   string
+	value string // MSET only
+}
+
+func newMultiKey(name string, cfg config.CommandConfig) multiKeyCommand {
+	m := multiKeyCommand{base: base{name: name, weight: cfg.Weight}, n: 10}
+	if v, ok := cfg.Settings["keys_per_call"].(float64); ok {
+		m.n = int(v)
+	}
+	if t, ok := cfg.Settings["hash_tag"].(string); ok && t != "" {
+		m.tag = "{" + t + "}"
+	}
+	if name == "MSET" {
+		m.value = string(generateValue(cfg.DataSizeBytes))
+	}
+	return m
+}
+
+func (m multiKeyCommand) Execute(c client.BenchmarkClient, keys KeySource) Result {
+	var r client.TimedResult
+	if m.name == "MGET" {
+		ks := make([]string, m.n)
+		for i := range ks {
+			ks[i] = m.tag + keys.NextKey()
+		}
+		r = c.MGet(ks)
+	} else {
+		kv := make(map[string]string, m.n)
+		for i := 0; i < m.n; i++ {
+			kv[m.tag+keys.NextKey()] = m.value
+		}
+		r = c.MSet(kv)
+	}
+	return Result{Name: m.name, LatencyMicros: r.LatencyMicros, Success: r.Success()}
+}
+
 // New builds a single command from its config.
 func New(cfg config.CommandConfig) (Command, error) {
 	switch cfg.Command {
@@ -78,6 +119,10 @@ func New(cfg config.CommandConfig) (Command, error) {
 		return setCommand{base{name: "SET", weight: cfg.Weight}, generateValue(cfg.DataSizeBytes)}, nil
 	case "ping":
 		return pingCommand{base{name: "PING", weight: cfg.Weight}}, nil
+	case "mget":
+		return newMultiKey("MGET", cfg), nil
+	case "mset":
+		return newMultiKey("MSET", cfg), nil
 	default:
 		return nil, fmt.Errorf("unknown command %q (supported: get, set, ping)", cfg.Command)
 	}

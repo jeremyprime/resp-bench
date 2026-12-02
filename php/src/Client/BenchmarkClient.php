@@ -24,6 +24,18 @@ abstract class BenchmarkClient
 
     abstract public function del(string $key): TimedResult;
 
+    /** @param list<string> $keys */
+    public function mget(array $keys): TimedResult
+    {
+        return $this->measure(fn (): never => throw new \RuntimeException(static::class . ': MGET not supported'));
+    }
+
+    /** @param list<string> $keys */
+    public function mset(array $keys, string $value): TimedResult
+    {
+        return $this->measure(fn (): never => throw new \RuntimeException(static::class . ': MSET not supported'));
+    }
+
     abstract public function close(): void;
 
     abstract public function driverVersion(): string;

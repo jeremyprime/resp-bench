@@ -23,6 +23,9 @@ class Command(ABC):
         self.name = config.command.upper()
         self._data_size_bytes = config.data_size_bytes
 
+    def next_key(self, key_gen):
+        return key_gen.next_key()
+
     @abstractmethod
     async def execute(self, client: AsyncBenchmarkClient, key: Optional[str]) -> CommandResult:
         """Execute against ``client`` (using ``key`` where applicable)."""

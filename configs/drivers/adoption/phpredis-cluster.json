@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "PHPRedis (ext-redis) - default configuration - cluster mode",
+    "driver_id": "phpredis",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

@@ -1,0 +1,11 @@
+{
+    "description": "Adoption tier 5 follow-up: GLIDE standalone GET/SET, Tokio worker threads 1 vs 4 (#7876)",
+    "x_axis": "connections",
+    "workload_template": "configs/workloads/reference/basic-standalone-single-client-10-secs.json",
+    "iterations": 5,
+    "dimensions": {
+        "connections": [16, 64],
+        "driver_config": ["configs/drivers/default/valkey-glide.json"],
+        "env": [{"GLIDE_TOKIO_WORKER_THREADS": "1"}, {"GLIDE_TOKIO_WORKER_THREADS": "4"}]
+    }
+}

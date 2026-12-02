@@ -193,6 +193,7 @@ export class ConfigLoader {
       command,
       weight,
       dataSizeBytes: optNumber(data, 'data_size_bytes'),
+      settings: (data['settings'] as Record<string, unknown> | undefined) ?? null,
     });
   }
 }

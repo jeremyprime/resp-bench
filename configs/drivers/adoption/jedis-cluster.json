@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "jedis client - cluster mode, default configuration",
+    "driver_id": "jedis",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

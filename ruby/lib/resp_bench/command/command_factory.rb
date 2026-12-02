@@ -3,6 +3,7 @@
 require_relative "impl/ping_command"
 require_relative "impl/get_command"
 require_relative "impl/set_command"
+require_relative "impl/multi_key_command"
 
 module RespBench
   module Command
@@ -11,7 +12,9 @@ module RespBench
       COMMAND_CLASSES = {
         "ping" => Impl::PingCommand,
         "get" => Impl::GetCommand,
-        "set" => Impl::SetCommand
+        "set" => Impl::SetCommand,
+        "mget" => Impl::MultiKeyCommand,
+        "mset" => Impl::MultiKeyCommand
         # Future: "hget", "hset", "lpush", "lpop", "sadd", "smembers"
       }.freeze
 

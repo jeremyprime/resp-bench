@@ -160,6 +160,29 @@ public class JedisBenchmarkClient implements BenchmarkClient {
     }
 
     @Override
+    public CompletableFuture<TimedResult<Integer>> mget(byte[][] keys) {
+        return AsyncHelper.timed(() -> (isClusterMode
+                ? jedisCluster.mget(keys)
+                : jedis.mget(keys)).size());
+    }
+
+    @Override
+    public CompletableFuture<TimedResult<Void>> mset(byte[][] keys, byte[] value) {
+        byte[][] keysValues = new byte[keys.length * 2][];
+        for (int i = 0; i < keys.length; i++) {
+            keysValues[2 * i] = keys[i];
+            keysValues[2 * i + 1] = value;
+        }
+        return AsyncHelper.timedVoid(() -> {
+            if (isClusterMode) {
+                jedisCluster.mset(keysValues);
+            } else {
+                jedis.mset(keysValues);
+            }
+        });
+    }
+
+    @Override
     public CompletableFuture<TimedResult<Void>> flushDb() {
         return AsyncHelper.timedVoid(() -> {
             if (isClusterMode) {

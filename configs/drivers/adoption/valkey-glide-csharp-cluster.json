@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "Valkey GLIDE C# - default configuration - cluster mode",
+    "driver_id": "valkey-glide-csharp",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

@@ -1,0 +1,8 @@
+{
+    "schema_version": "1.0",
+    "description": "valkey-glide Python async client - default configuration - cluster mode",
+    "driver_id": "valkey-glide-python",
+    "mode": "cluster",
+    "command_timeout_ms": 5000,
+    "specific_driver_config": {}
+}

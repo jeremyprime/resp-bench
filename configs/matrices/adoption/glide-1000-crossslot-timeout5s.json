@@ -1,0 +1,10 @@
+{
+    "description": "Adoption tier 5: GLIDE only, 50/50 MGET/MSET 1000 keys cross-slot with a 5 s request timeout, to separate slowness from the 250 ms default timeout",
+    "x_axis": "connections",
+    "workload_template": "configs/workloads/adoption/mget-mset-1000-crossslot-10-secs.json",
+    "iterations": 5,
+    "dimensions": {
+        "connections": [16, 64],
+        "driver_config": ["configs/drivers/adoption/valkey-glide-cluster-timeout5s.json"]
+    }
+}

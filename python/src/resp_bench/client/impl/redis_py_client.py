@@ -101,6 +101,18 @@ class RedisPyClient(AsyncBenchmarkClient):
     async def set(self, key: str, value: bytes) -> TimedResult:
         return await self._measure(lambda: self._client.set(key, value))
 
+    # RedisCluster.mget/mset refuse cross-slot keys; the *_nonatomic variants
+    # split by slot, which is what a redis-py cluster user calls.
+    async def mget(self, keys: list) -> TimedResult:
+        c = self._client
+        f = c.mget_nonatomic if hasattr(c, "mget_nonatomic") else c.mget
+        return await self._measure(lambda: f(keys))
+
+    async def mset(self, mapping: dict) -> TimedResult:
+        c = self._client
+        f = c.mset_nonatomic if hasattr(c, "mset_nonatomic") else c.mset
+        return await self._measure(lambda: f(mapping))
+
     async def close(self) -> None:
         if self._client is None:
             return

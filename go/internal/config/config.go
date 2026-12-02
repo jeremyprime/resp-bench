@@ -142,6 +142,8 @@ type CommandConfig struct {
 	Command       string  `json:"command"`
 	Weight        float64 `json:"weight"`
 	DataSizeBytes int     `json:"data_size_bytes"`
+	// Settings carries per-command options (keys_per_call, hash_tag for MGET/MSET).
+	Settings map[string]any `json:"settings"`
 }
 
 // LoadDriverConfig reads and parses a driver config file.

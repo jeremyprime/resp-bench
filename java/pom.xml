@@ -25,8 +25,8 @@
 
         <!-- Driver versions - orchestrator can update these -->
         <jedis.version>5.2.0</jedis.version>
-        <lettuce.version>6.5.0.RELEASE</lettuce.version>
-        <valkey-glide.version>2.2.3</valkey-glide.version>
+        <lettuce.version>7.9.0.RELEASE</lettuce.version>
+        <valkey-glide.version>2.6.0</valkey-glide.version>
         <redisson.version>3.32.0</redisson.version>
         <spring-data-valkey.version>0.2.0</spring-data-valkey.version>
         <spring-data-redis.version>3.5.1</spring-data-redis.version>
@@ -43,6 +43,19 @@
         <assertj.version>3.27.0</assertj.version>
         <mockito.version>5.14.2</mockito.version>
     </properties>
+
+    <!-- Lettuce 7.x needs Netty 4.2; without this Redisson's nearer 4.1 netty-buffer wins and Lettuce fails at connect -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>4.2.17.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- JSON Processing -->

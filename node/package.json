@@ -18,9 +18,9 @@
     "start": "node dist/src/cli.js"
   },
   "dependencies": {
-    "@valkey/valkey-glide": "2.5.2",
+    "@valkey/valkey-glide": "2.6.0",
     "hdr-histogram-js": "3.0.1",
-    "ioredis": "5.11.1",
+    "ioredis": "6.1.0",
     "iovalkey": "0.4.0"
   },
   "devDependencies": {

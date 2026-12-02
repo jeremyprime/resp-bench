@@ -40,6 +40,8 @@ public class CommandFactory {
         registerCommand("set", "SET key value", SetCommand::new);
         registerCommand("get", "GET key", GetCommand::new);
         registerCommand("ping", "PING [message]", PingCommand::new);
+        registerCommand("mget", "MGET key [key ...]", MGetCommand::new);
+        registerCommand("mset", "MSET key value [key value ...]", MSetCommand::new);
     }
 
     /**

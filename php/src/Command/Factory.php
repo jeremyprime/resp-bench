@@ -6,6 +6,7 @@ namespace RespBench\Command;
 
 use InvalidArgumentException;
 use RespBench\Command\Impl\GetCommand;
+use RespBench\Command\Impl\MultiKeyCommand;
 use RespBench\Command\Impl\PingCommand;
 use RespBench\Command\Impl\SetCommand;
 use RespBench\Config\CommandConfig;
@@ -20,6 +21,8 @@ final class Factory
         'ping' => PingCommand::class,
         'get' => GetCommand::class,
         'set' => SetCommand::class,
+        'mget' => MultiKeyCommand::class,
+        'mset' => MultiKeyCommand::class,
     ];
 
     public static function create(CommandConfig $config): Command

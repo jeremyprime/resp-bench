@@ -35,7 +35,9 @@ module RespBench
           # Create client based on mode
           @client = case config.mode
                     when "cluster"
-                      Redis.new(cluster: ["redis://#{host}:#{port}"], **options.except(:host, :port))
+                      # redis-rb 5+ moved cluster support to the redis-clustering gem
+                      require "redis-clustering"
+                      Redis::Cluster.new(nodes: ["redis://#{host}:#{port}"], **options.except(:host, :port))
                     else
                       Redis.new(**options)
                     end
@@ -61,6 +63,15 @@ module RespBench
 
         def set(key, value)
           measure { @client.set(key, value) }
+        end
+
+        def mget(keys)
+          measure { @client.mget(*keys) }
+        end
+
+        def mset(keys, value)
+          kv = keys.flat_map { |k| [k, value] }
+          measure { @client.mset(*kv) }
         end
 
         def del(key)

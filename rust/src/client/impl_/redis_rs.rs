@@ -18,12 +18,34 @@
 
 use std::time::{Duration, Instant};
 
-use redis::{Commands, ConnectionAddr, ConnectionInfo, ConnectionLike, RedisConnectionInfo};
+use redis::cluster::ClusterClient;
+use redis::{Commands, ConnectionInfo, ConnectionLike, IntoConnectionInfo};
 
 use crate::client::{BenchmarkClient, TimedResult};
 use crate::config::DriverConfig;
 
-type Pool = r2d2::Pool<TimeoutManager>;
+enum Pool {
+    Standalone(r2d2::Pool<TimeoutManager>),
+    // One pooled ClusterConnection per in-flight slot (each holds a socket per node).
+    Cluster(r2d2::Pool<ClusterClient>),
+}
+
+/// Run `f` on a checked-out pooled connection of either kind.
+macro_rules! with_conn {
+    ($pool:expr, |$c:ident| $body:expr) => {
+        match $pool {
+            Some(Pool::Standalone(p)) => match p.get() {
+                Ok(mut $c) => $body,
+                Err(_) => Err(()),
+            },
+            Some(Pool::Cluster(p)) => match p.get() {
+                Ok(mut $c) => $body,
+                Err(_) => Err(()),
+            },
+            None => Err(()),
+        }
+    };
+}
 
 /// A pooled `redis::Connection` that remembers whether a command on it failed.
 ///
@@ -163,108 +185,80 @@ impl Default for RedisRsClient {
 
 impl BenchmarkClient for RedisRsClient {
     fn connect(&mut self, host: &str, port: u16, config: &DriverConfig) -> Result<(), String> {
-        // This driver uses a standalone client + r2d2 pool. Cluster mode would
-        // need redis-rs's separate ClusterClient (the `cluster` feature), which
-        // r2d2 does not pool the same way, so reject it loudly rather than
-        // silently connecting standalone against a cluster. Use the
-        // `valkey-glide-rust` driver for cluster benchmarks.
-        if config.is_cluster() {
-            return Err(
-                "redis-rs driver does not support cluster mode; use valkey-glide-rust".to_string(),
-            );
-        }
-
-        // Build a ConnectionInfo struct directly (not a redis:// URL) so auth
-        // credentials with URL-reserved characters (`#`, `%`, `@`, …) are passed
-        // verbatim rather than percent-decoded or rejected by the URL parser.
         self.tls_enabled = config.tls_enabled();
-        let addr = if self.tls_enabled {
-            ConnectionAddr::TcpTls {
-                host: host.to_string(),
-                port,
-                insecure: false,
-                tls_params: None,
+        let scheme = if self.tls_enabled { "rediss" } else { "redis" };
+        let mut info: ConnectionInfo = format!("{scheme}://{host}:{port}/")
+            .into_connection_info()
+            .map_err(|e| format!("redis-rs connection info: {e}"))?;
+        if let Some((u, p)) = config.auth_credentials() {
+            let mut rs = info.redis_settings().clone();
+            if let Some(u) = u {
+                rs = rs.set_username(u);
             }
-        } else {
-            ConnectionAddr::Tcp(host.to_string(), port)
-        };
-        let (username, password) = match config.auth_credentials() {
-            Some((u, p)) => (u, p),
-            None => (None, None),
-        };
-        let info = ConnectionInfo {
-            addr,
-            redis: RedisConnectionInfo {
-                db: 0,
-                username,
-                password,
-            },
-        };
+            if let Some(p) = p {
+                rs = rs.set_password(p);
+            }
+            info = info.set_redis_settings(rs);
+        }
 
         let op_timeout = config
             .command_timeout_ms
             .filter(|ms| *ms > 0)
             .map(Duration::from_millis);
-        let manager = TimeoutManager { info, op_timeout };
-
-        let mut builder = r2d2::Pool::builder()
-            .max_size(self.max_in_flight.max(1))
-            // Create connections lazily: `prime()` opens them before the timed
-            // workload, and a dead server surfaces there. Building eagerly would
-            // also make connect() block for the full connection_timeout against a
-            // down server.
-            .min_idle(Some(0))
-            // r2d2 defaults `test_on_check_out` to true; for the redis crate that
-            // check issues a PING inside pool.get(), which is inside the timed
-            // path — a second round trip on every command. Turn it off so each
-            // measured op is exactly one request.
-            .test_on_check_out(false);
-        if let Some(t) = op_timeout {
-            // Bound only the wait to obtain a connection from the pool. The
-            // per-command bound is the socket read/write timeout set in the
-            // manager above.
-            builder = builder.connection_timeout(t);
+        let max = self.max_in_flight.max(1);
+        fn builder<M: r2d2::ManageConnection>(max: u32, t: Option<Duration>) -> r2d2::Builder<M> {
+            let b = r2d2::Pool::builder().max_size(max).min_idle(Some(0)).test_on_check_out(false);
+            match t {
+                Some(t) => b.connection_timeout(t),
+                None => b,
+            }
         }
-        let pool = builder
-            // Defer connection creation to prime()/first use (see min_idle above).
-            .build_unchecked(manager);
-        self.pool = Some(pool);
+        self.pool = Some(if config.is_cluster() {
+            let mut cb = redis::cluster::ClusterClientBuilder::new(vec![info]);
+            if let Some(t) = op_timeout {
+                cb = cb.connection_timeout(t).response_timeout(t);
+            }
+            let client = cb.build().map_err(|e| format!("redis-rs cluster client: {e}"))?;
+            Pool::Cluster(builder(max, op_timeout).build_unchecked(client))
+        } else {
+            Pool::Standalone(builder(max, op_timeout).build_unchecked(TimeoutManager { info, op_timeout }))
+        });
         Ok(())
     }
 
     fn get(&self, key: &str) -> TimedResult {
-        Self::measure(|| match &self.pool {
-            Some(pool) => match pool.get() {
-                Ok(mut conn) => conn
-                    .get::<_, Option<String>>(key)
-                    .map(|_| ())
-                    .map_err(|_| ()),
-                Err(_) => Err(()),
-            },
-            None => Err(()),
+        Self::measure(|| {
+            with_conn!(&self.pool, |conn| conn
+                .get::<_, Option<String>>(key)
+                .map(|_| ())
+                .map_err(|_| ()))
         })
     }
 
     fn set(&self, key: &str, value: &[u8]) -> TimedResult {
-        Self::measure(|| match &self.pool {
-            Some(pool) => match pool.get() {
-                Ok(mut conn) => conn.set::<_, _, ()>(key, value).map_err(|_| ()),
-                Err(_) => Err(()),
-            },
-            None => Err(()),
+        Self::measure(|| with_conn!(&self.pool, |conn| conn.set::<_, _, ()>(key, value).map_err(|_| ())))
+    }
+
+    fn mget(&self, keys: &[String]) -> TimedResult {
+        Self::measure(|| {
+            with_conn!(&self.pool, |conn| conn
+                .mget::<_, redis::Value>(keys)
+                .map(|_| ())
+                .map_err(|_| ()))
         })
     }
 
+    fn mset(&self, keys: &[String], value: &[u8]) -> TimedResult {
+        let items: Vec<(&str, &[u8])> = keys.iter().map(|k| (k.as_str(), value)).collect();
+        Self::measure(|| with_conn!(&self.pool, |conn| conn.mset::<_, _, ()>(&items).map_err(|_| ())))
+    }
+
     fn ping(&self) -> TimedResult {
-        Self::measure(|| match &self.pool {
-            Some(pool) => match pool.get() {
-                Ok(mut conn) => redis::cmd("PING")
-                    .query::<String>(&mut *conn)
-                    .map(|_| ())
-                    .map_err(|_| ()),
-                Err(_) => Err(()),
-            },
-            None => Err(()),
+        Self::measure(|| {
+            with_conn!(&self.pool, |conn| redis::cmd("PING")
+                .query::<String>(&mut *conn)
+                .map(|_| ())
+                .map_err(|_| ()))
         })
     }
 
@@ -281,14 +275,20 @@ impl BenchmarkClient for RedisRsClient {
         // Pre-open the pool's sockets so the timed workload does not pay for
         // connection establishment. Checking out `max_size` connections at once
         // forces the pool to create them, then they return on drop.
-        if let Some(pool) = &self.pool {
-            let mut held = Vec::new();
-            for _ in 0..self.max_in_flight {
-                match pool.get() {
-                    Ok(conn) => held.push(conn),
-                    Err(e) => return Err(format!("redis-rs prime: {e}")),
+        match &self.pool {
+            Some(Pool::Standalone(pool)) => {
+                let mut held = Vec::new();
+                for _ in 0..self.max_in_flight {
+                    held.push(pool.get().map_err(|e| format!("redis-rs prime: {e}"))?);
                 }
             }
+            Some(Pool::Cluster(pool)) => {
+                let mut held = Vec::new();
+                for _ in 0..self.max_in_flight {
+                    held.push(pool.get().map_err(|e| format!("redis-rs prime: {e}"))?);
+                }
+            }
+            None => {}
         }
         Ok(())
     }
@@ -299,9 +299,8 @@ impl BenchmarkClient for RedisRsClient {
     }
 
     fn driver_version(&self) -> String {
-        // The redis crate does not expose its version at runtime; report the
-        // crate name so the metadata is not empty.
-        "redis-rs".to_string()
+        // The redis crate does not expose its version at runtime; this is the Cargo.toml pin.
+        "1.8.3".to_string()
     }
 
     fn driver_details(&self) -> serde_json::Map<String, serde_json::Value> {
@@ -346,14 +345,14 @@ mod tests {
     }
 
     #[test]
-    fn cluster_mode_is_rejected() {
+    fn cluster_mode_builds_cluster_pool() {
         let cfg = parse_driver_config_str(
             r#"{"schema_version":"1.0","driver_id":"redis-rs","mode":"cluster"}"#,
         )
         .unwrap();
         let mut client = RedisRsClient::new();
-        let err = client.connect("127.0.0.1", 6379, &cfg).unwrap_err();
-        assert!(err.contains("cluster"), "unexpected error: {err}");
+        client.connect("127.0.0.1", 1, &cfg).expect("cluster pool built lazily");
+        assert!(matches!(client.pool, Some(Pool::Cluster(_))));
     }
 
     #[test]

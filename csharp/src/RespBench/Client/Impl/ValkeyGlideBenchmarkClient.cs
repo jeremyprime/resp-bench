@@ -3,7 +3,7 @@
  *
  * Valkey GLIDE C# client implementation.
  * Based on https://github.com/valkey-io/valkey-glide-csharp
- * NuGet: Valkey.Glide v0.9.0
+ * NuGet: Valkey.Glide v1.2.0
  *
  * Valkey.Glide uses a StackExchange.Redis-compatible API
  * (ConnectionMultiplexer, IDatabase, IServer), so the implementation
@@ -36,11 +36,11 @@ public class ValkeyGlideBenchmarkClient : IBenchmarkClient
         {
             try
             {
-                return typeof(ConnectionMultiplexer).Assembly.GetName().Version?.ToString() ?? "0.9.0";
+                return typeof(ConnectionMultiplexer).Assembly.GetName().Version?.ToString() ?? "1.2.0";
             }
             catch
             {
-                return "0.9.0";
+                return "1.2.0";
             }
         }
     }
@@ -84,6 +84,22 @@ public class ValkeyGlideBenchmarkClient : IBenchmarkClient
         ValkeyValue result = await _db!.StringGetAsync((ValkeyKey)key).ConfigureAwait(false);
         long latencyMicros = GetElapsedMicros(start);
         return TimedResult<byte[]?>.Of((byte[]?)result, latencyMicros);
+    }
+
+    public async Task<TimedResult<object?>> MGet(byte[][] keys)
+    {
+        var ks = keys.Select(k => (ValkeyKey)k).ToArray();
+        long start = Stopwatch.GetTimestamp();
+        await _db!.StringGetAsync(ks).ConfigureAwait(false);
+        return TimedResult<object?>.OfVoid(GetElapsedMicros(start));
+    }
+
+    public async Task<TimedResult<object?>> MSet(byte[][] keys, byte[] value)
+    {
+        var kv = keys.Select(k => new KeyValuePair<ValkeyKey, ValkeyValue>(k, value)).ToArray();
+        long start = Stopwatch.GetTimestamp();
+        await _db!.StringSetAsync(kv).ConfigureAwait(false);
+        return TimedResult<object?>.OfVoid(GetElapsedMicros(start));
     }
 
     public async Task<TimedResult<string?>> Ping()

@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "valkey-glide client - cluster mode, default configuration",
+    "driver_id": "valkey-glide",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

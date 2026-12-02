@@ -1,0 +1,6 @@
+{
+  "schema_version": "1.0",
+  "description": "Valkey GLIDE native Rust client - cluster mode",
+  "driver_id": "valkey-glide-rust",
+  "mode": "cluster"
+}

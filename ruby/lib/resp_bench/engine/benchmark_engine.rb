@@ -372,13 +372,17 @@ module RespBench
                                     key_generator_seed, rate_limiter, metrics)
         completion = phase.completion
 
-        # Calculate thread count (one thread per client, capped at MAX_THREADS)
-        thread_count = [client_slots.size, MAX_THREADS].min
+        # One thread per in-flight call: pipeline_depth threads share each client (capped at MAX_THREADS)
+        thread_count = [client_slots.size * client_slots.first.pipeline_depth, MAX_THREADS].min
 
         # Assign clients to threads (round-robin if more clients than max threads)
         thread_clients = Array.new(thread_count) { [] }
-        client_slots.each_with_index do |slot, idx|
-          thread_clients[idx % thread_count] << slot
+        if thread_count > client_slots.size
+          thread_count.times { |t| thread_clients[t] << client_slots[t % client_slots.size] }
+        else
+          client_slots.each_with_index do |slot, idx|
+            thread_clients[idx % thread_count] << slot
+          end
         end
 
         # Submit warmup requests BEFORE starting metrics
@@ -423,7 +427,7 @@ module RespBench
 
             thread_collectors[tid] = local_collector
 
-            key_wrapper = SingleKeyGenerator.new(nil)
+            key_wrapper = local_key_gen
             client_idx = 0
             local_count = 0
 
@@ -437,7 +441,6 @@ module RespBench
                 client_idx += 1
 
                 command = local_selector.select
-                key_wrapper.key = local_key_gen.next_key
 
                 begin
                   result = command.execute(slot.client, key_wrapper)
@@ -466,7 +469,6 @@ module RespBench
                 client_idx += 1
 
                 command = local_selector.select
-                key_wrapper.key = local_key_gen.next_key
 
                 begin
                   result = command.execute(slot.client, key_wrapper)

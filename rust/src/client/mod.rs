@@ -30,6 +30,14 @@ pub trait BenchmarkClient: Send + Sync {
     /// Execute `PING`.
     fn ping(&self) -> TimedResult;
 
+    fn mget(&self, _keys: &[String]) -> TimedResult {
+        TimedResult::err(1)
+    }
+
+    fn mset(&self, _keys: &[String], _value: &[u8]) -> TimedResult {
+        TimedResult::err(1)
+    }
+
     /// Close the connection.
     fn close(&mut self);
 

@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "redis-rb client - default configuration - cluster mode",
+    "driver_id": "redis-rb",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

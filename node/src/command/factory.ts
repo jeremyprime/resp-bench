@@ -5,6 +5,7 @@ import type { Command } from './command.js';
 import { GetCommand } from './impl/getCommand.js';
 import { PingCommand } from './impl/pingCommand.js';
 import { SetCommand } from './impl/setCommand.js';
+import { MGetCommand, MSetCommand } from './impl/multiKeyCommand.js';
 
 type CommandBuilder = (config: CommandConfig) => Command;
 
@@ -12,6 +13,8 @@ const BUILDERS = new Map<string, { build: CommandBuilder; description: string }>
   ['get', { build: (c) => new GetCommand(c), description: 'GET key' }],
   ['set', { build: (c) => new SetCommand(c), description: 'SET key value' }],
   ['ping', { build: (c) => new PingCommand(c), description: 'PING' }],
+  ['mget', { build: (c) => new MGetCommand(c), description: 'MGET key [key ...]' }],
+  ['mset', { build: (c) => new MSetCommand(c), description: 'MSET key value [key value ...]' }],
 ]);
 
 export class CommandFactory {

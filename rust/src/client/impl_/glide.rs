@@ -117,6 +117,23 @@ impl BenchmarkClient for GlideClient {
         })
     }
 
+    fn mget(&self, keys: &[String]) -> TimedResult {
+        Self::measure(|| match self.conn.as_ref() {
+            Some(Conn::Standalone(c)) => c.mget::<_, Vec<Option<String>>>(keys).map(|_| ()).map_err(|_| ()),
+            Some(Conn::Cluster(c)) => c.mget::<_, Vec<Option<String>>>(keys).map(|_| ()).map_err(|_| ()),
+            None => Err(()),
+        })
+    }
+
+    fn mset(&self, keys: &[String], value: &[u8]) -> TimedResult {
+        let items: Vec<(&str, &[u8])> = keys.iter().map(|k| (k.as_str(), value)).collect();
+        Self::measure(|| match self.conn.as_ref() {
+            Some(Conn::Standalone(c)) => c.mset::<_, _, ()>(&items).map_err(|_| ()),
+            Some(Conn::Cluster(c)) => c.mset::<_, _, ()>(&items).map_err(|_| ()),
+            None => Err(()),
+        })
+    }
+
     fn ping(&self) -> TimedResult {
         Self::measure(|| match self.conn.as_ref() {
             Some(Conn::Standalone(c)) => c.ping().map(|_| ()).map_err(|_| ()),
@@ -135,9 +152,8 @@ impl BenchmarkClient for GlideClient {
     }
 
     fn driver_version(&self) -> String {
-        // The glide crate does not expose its version at runtime; report the
-        // package name so the metadata is not empty.
-        "glide-rust".to_string()
+        // The glide crate does not expose its version at runtime; this is the Cargo.toml pin.
+        "0.10.0".to_string()
     }
 
     fn driver_details(&self) -> serde_json::Map<String, serde_json::Value> {

@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "Valkey GLIDE for Node.js client - default configuration - cluster mode",
+    "driver_id": "valkey-glide-node",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

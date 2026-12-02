@@ -138,6 +138,7 @@ final class Loader
             dataSizeBytes: isset($json['data_size_bytes'])
                 ? (int) $json['data_size_bytes']
                 : CommandConfig::DEFAULT_DATA_SIZE_BYTES,
+            settings: (array) ($json['settings'] ?? []),
         );
     }
 

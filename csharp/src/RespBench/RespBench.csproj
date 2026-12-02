@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net9.0</TargetFramework>
     <RootNamespace>RespBench</RootNamespace>
     <AssemblyName>resp-bench-csharp</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -17,9 +17,9 @@
 
   <ItemGroup>
     <!-- Redis/Valkey client drivers -->
-    <PackageReference Include="StackExchange.Redis" Version="2.8.16" />
+    <PackageReference Include="StackExchange.Redis" Version="3.4.35" />
     <!-- Valkey GLIDE C# client (https://github.com/valkey-io/valkey-glide-csharp) -->
-    <PackageReference Include="Valkey.Glide" Version="0.9.0" />
+    <PackageReference Include="Valkey.Glide" Version="1.2.0" />
 
     <!-- CLI argument parsing -->
     <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />

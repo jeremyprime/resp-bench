@@ -163,7 +163,7 @@
         "command": {
           "type": "string",
           "description": "Command name",
-          "enum": ["get", "set", "ping", "hget", "hset", "lpush", "lpop", "sadd", "smembers"]
+          "enum": ["get", "set", "ping", "mget", "mset", "hget", "hset", "lpush", "lpop", "sadd", "smembers"]
         },
         "weight": {
           "type": "number",

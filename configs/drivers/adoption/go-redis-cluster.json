@@ -1,0 +1,7 @@
+{
+    "schema_version": "1.0",
+    "description": "go-redis (github.com/redis/go-redis) - default configuration - cluster mode",
+    "driver_id": "go-redis",
+    "mode": "cluster",
+    "specific_driver_config": {}
+}

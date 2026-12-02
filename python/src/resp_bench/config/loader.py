@@ -126,4 +126,5 @@ class ConfigLoader:
             command=data.get("command"),
             weight=data.get("weight"),
             data_size_bytes=data.get("data_size_bytes"),
+            settings=data.get("settings"),
         )

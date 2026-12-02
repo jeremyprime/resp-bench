@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any, Dict
 
 DEFAULT_DATA_SIZE_BYTES = 256
 
@@ -12,6 +13,7 @@ class CommandConfig:
     command: str
     weight: float = 1.0
     data_size_bytes: int = DEFAULT_DATA_SIZE_BYTES
+    settings: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Named explicitly: a config entry missing "command" (a `cmd:` typo, say)
@@ -25,3 +27,5 @@ class CommandConfig:
         self.weight = 1.0 if self.weight is None else float(self.weight)
         if self.data_size_bytes is None:
             self.data_size_bytes = DEFAULT_DATA_SIZE_BYTES
+        if self.settings is None:
+            self.settings = {}

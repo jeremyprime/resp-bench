@@ -357,7 +357,7 @@ export class BenchmarkEngine {
     const command = selector.select();
     // Only advance the key sequence for commands that consume a key, so PING
     // does not silently shift the sequence other engines produce.
-    const key = command.usesKey ? keyGen.nextKey() : '';
+    const key = command.nextKeys ? command.nextKeys(keyGen) : command.usesKey ? keyGen.nextKey() : '';
     try {
       return await command.execute(client, key);
     } catch (error) {

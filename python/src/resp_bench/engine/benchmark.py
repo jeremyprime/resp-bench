@@ -348,7 +348,7 @@ class BenchmarkEngine:
                 succeeded = False
                 try:
                     command = selector.select()
-                    key = key_gen.next_key()
+                    key = command.next_key(key_gen)
                     result = await command.execute(client, key)
                     collector.record(result)
                     succeeded = result.success

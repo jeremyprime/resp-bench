@@ -18,6 +18,8 @@ export interface BenchmarkClient {
   ping(): Promise<TimedResult<string>>;
   get(key: string): Promise<TimedResult<string>>;
   set(key: string, value: Buffer): Promise<TimedResult<string>>;
+  mget?(keys: string[]): Promise<TimedResult<unknown>>;
+  mset?(entries: Record<string, Buffer>): Promise<TimedResult<unknown>>;
   close(): Promise<void>;
   driverVersion(): string;
   /** Secondary driver version, for composite drivers only. */

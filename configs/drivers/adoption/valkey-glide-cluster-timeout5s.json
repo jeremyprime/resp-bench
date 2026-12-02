@@ -1,0 +1,8 @@
+{
+    "schema_version": "1.0",
+    "description": "valkey-glide client - cluster mode, request timeout raised from the 250 ms default to 5 s",
+    "driver_id": "valkey-glide",
+    "mode": "cluster",
+    "command_timeout_ms": 5000,
+    "specific_driver_config": {}
+}

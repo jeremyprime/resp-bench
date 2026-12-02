@@ -24,7 +24,7 @@ import (
 //     "one in-flight request per connection" model of the other drivers.
 //   - values kept as raw bytes (no decode overhead).
 type GoRedisClient struct {
-	rdb         *redis.Client
+	rdb         redis.UniversalClient
 	ctx         context.Context
 	maxInFlight int
 }
@@ -106,7 +106,15 @@ func (c *GoRedisClient) Connect(host string, port int, cfg config.DriverConfig) 
 		opt.WriteTimeout = d
 	}
 
-	c.rdb = redis.NewClient(opt)
+	if cfg.Mode == "cluster" {
+		c.rdb = redis.NewClusterClient(&redis.ClusterOptions{
+			Addrs: []string{opt.Addr}, Protocol: opt.Protocol, MaxRetries: opt.MaxRetries,
+			PoolSize: opt.PoolSize, TLSConfig: opt.TLSConfig, Username: opt.Username,
+			Password: opt.Password, ReadTimeout: opt.ReadTimeout, WriteTimeout: opt.WriteTimeout,
+		})
+	} else {
+		c.rdb = redis.NewClient(opt)
+	}
 
 	// Establish the connection eagerly so a bad host/port fails at connect time
 	// rather than being (mis)recorded as per-request errors.
@@ -151,6 +159,16 @@ func (c *GoRedisClient) Set(key string, value []byte) TimedResult {
 	return c.measure(func() (any, error) { return c.rdb.Set(c.ctx, key, value, 0).Result() })
 }
 
+// MGet executes MGET. go-redis does not split by slot, so cross-slot keys fail (CROSSSLOT).
+func (c *GoRedisClient) MGet(keys []string) TimedResult {
+	return c.measure(func() (any, error) { return c.rdb.MGet(c.ctx, keys...).Result() })
+}
+
+// MSet executes MSET (same cluster caveat as MGet).
+func (c *GoRedisClient) MSet(kv map[string]string) TimedResult {
+	return c.measure(func() (any, error) { return c.rdb.MSet(c.ctx, kv).Result() })
+}
+
 // Close releases the client.
 func (c *GoRedisClient) Close() error {
 	if c.rdb == nil {
@@ -160,7 +178,7 @@ func (c *GoRedisClient) Close() error {
 }
 
 // DriverVersion returns the go-redis module version.
-func (c *GoRedisClient) DriverVersion() string { return "go-redis/v9.7.3" }
+func (c *GoRedisClient) DriverVersion() string { return "go-redis/v9.24.1" }
 
 // SecondaryDriverVersion is unused for go-redis.
 func (c *GoRedisClient) SecondaryDriverVersion() string { return "" }

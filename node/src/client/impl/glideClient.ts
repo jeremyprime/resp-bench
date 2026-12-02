@@ -76,6 +76,16 @@ export class GlideBenchmarkClient implements BenchmarkClient {
     return measure(async () => String(await client.set(key, value)));
   }
 
+  async mget(keys: string[]): Promise<TimedResult<unknown>> {
+    const client = this.requireClient();
+    return measure(() => client.mget(keys));
+  }
+
+  async mset(entries: Record<string, Buffer>): Promise<TimedResult<unknown>> {
+    const client = this.requireClient();
+    return measure(() => client.mset(entries));
+  }
+
   async close(): Promise<void> {
     // Synchronous in glide -- there is nothing to await.
     this.client?.close();

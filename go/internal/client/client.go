@@ -30,6 +30,9 @@ type BenchmarkClient interface {
 	Get(key string) TimedResult
 	// Set executes SET key=value and returns the timed result.
 	Set(key string, value []byte) TimedResult
+	// MGet / MSet execute a multi-key command (keys may span cluster slots).
+	MGet(keys []string) TimedResult
+	MSet(kv map[string]string) TimedResult
 	// Ping executes PING and returns the timed result.
 	Ping() TimedResult
 	// Close releases the connection.

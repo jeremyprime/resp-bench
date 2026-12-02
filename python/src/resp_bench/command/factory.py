@@ -7,6 +7,7 @@ from typing import Dict, List, Type
 from ..config.command_config import CommandConfig
 from .command import Command
 from .impl.get_command import GetCommand
+from .impl.multi_key_command import MGetCommand, MSetCommand
 from .impl.ping_command import PingCommand
 from .impl.set_command import SetCommand
 
@@ -16,6 +17,8 @@ class CommandFactory:
         "ping": PingCommand,
         "get": GetCommand,
         "set": SetCommand,
+        "mget": MGetCommand,
+        "mset": MSetCommand,
         # Future: hget, hset, lpush, lpop, sadd, smembers
     }
 

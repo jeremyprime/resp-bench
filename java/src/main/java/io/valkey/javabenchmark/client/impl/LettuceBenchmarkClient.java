@@ -33,6 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -289,6 +290,28 @@ public class LettuceBenchmarkClient implements BenchmarkClient {
         return AsyncHelper.timed(() -> isClusterMode
                 ? clusterAsyncCommands.del(keys).get()
                 : asyncCommands.del(keys).get());
+    }
+
+    @Override
+    public CompletableFuture<TimedResult<Integer>> mget(byte[][] keys) {
+        return AsyncHelper.timed(() -> (isClusterMode
+                ? clusterAsyncCommands.mget(keys).get()
+                : asyncCommands.mget(keys).get()).size());
+    }
+
+    @Override
+    public CompletableFuture<TimedResult<Void>> mset(byte[][] keys, byte[] value) {
+        Map<byte[], byte[]> map = new LinkedHashMap<>(keys.length * 2);
+        for (byte[] key : keys) {
+            map.put(key, value);
+        }
+        return AsyncHelper.timedVoid(() -> {
+            if (isClusterMode) {
+                clusterAsyncCommands.mset(map).get();
+            } else {
+                asyncCommands.mset(map).get();
+            }
+        });
     }
 
     @Override

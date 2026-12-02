@@ -140,6 +140,21 @@ final class ValkeyGlidePhpClient extends BenchmarkClient
         return $this->measure(fn (): mixed => $this->requireClient()->set($key, $value));
     }
 
+    /** @param list<string> $keys */
+    public function mget(array $keys): TimedResult
+    {
+        // Both extensions return false (not an exception) when a multi-key call fails.
+        return $this->measure(fn (): mixed => $this->requireClient()->mget($keys)
+            ?: throw new RuntimeException('MGET returned false'));
+    }
+
+    /** @param list<string> $keys */
+    public function mset(array $keys, string $value): TimedResult
+    {
+        return $this->measure(fn (): mixed => $this->requireClient()->mset(array_fill_keys($keys, $value))
+            ?: throw new RuntimeException('MSET returned false'));
+    }
+
     public function del(string $key): TimedResult
     {
         return $this->measure(fn (): mixed => $this->requireClient()->del($key));

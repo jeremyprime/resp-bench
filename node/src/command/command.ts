@@ -15,5 +15,7 @@ export interface Command {
   readonly weight: number;
   /** Whether this command consumes a generated key (PING does not). */
   readonly usesKey: boolean;
-  execute(client: BenchmarkClient, key: string): Promise<CommandResult>;
+  /** Multi-key commands draw their own keys (MGET/MSET). */
+  nextKeys?(keyGen: { nextKey(): string }): string[];
+  execute(client: BenchmarkClient, key: string | string[]): Promise<CommandResult>;
 }

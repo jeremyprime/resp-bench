@@ -93,7 +93,8 @@ module RespBench
           CommandConfig.new(
             command: json[:command],
             weight: json[:weight],
-            data_size_bytes: json[:data_size_bytes]
+            data_size_bytes: json[:data_size_bytes],
+            settings: json[:settings]
           )
         end
       end

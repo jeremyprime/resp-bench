@@ -1,0 +1,19 @@
+{
+    "description": "Adoption tier 5 (a): 80/20 GET/SET 512 B, standalone, default driver configs",
+    "x_axis": "connections",
+    "workload_template": "configs/workloads/reference/basic-standalone-single-client-10-secs.json",
+    "iterations": 5,
+    "dimensions": {
+        "connections": [
+            1,
+            4,
+            16,
+            64
+        ],
+        "driver_config": [
+            "configs/drivers/default/jedis.json",
+            "configs/drivers/default/lettuce.json",
+            "configs/drivers/default/valkey-glide.json"
+        ]
+    }
+}

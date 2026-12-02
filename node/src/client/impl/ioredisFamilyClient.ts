@@ -26,6 +26,8 @@ interface RedisLike {
   ping(): Promise<string>;
   get(key: string): Promise<string | null>;
   set(key: string, value: Buffer): Promise<string | null>;
+  mget(keys: string[]): Promise<unknown>;
+  mset(entries: Record<string, Buffer>): Promise<unknown>;
   quit(): Promise<unknown>;
   disconnect(): void;
 }
@@ -110,6 +112,17 @@ export abstract class IoredisFamilyClient implements BenchmarkClient {
   async set(key: string, value: Buffer): Promise<TimedResult<string>> {
     const client = this.requireClient();
     return measure(() => client.set(key, value)) as Promise<TimedResult<string>>;
+  }
+
+  // Cluster: ioredis does not split by slot, so cross-slot keys fail (CROSSSLOT).
+  async mget(keys: string[]): Promise<TimedResult<unknown>> {
+    const client = this.requireClient();
+    return measure(() => client.mget(keys));
+  }
+
+  async mset(entries: Record<string, Buffer>): Promise<TimedResult<unknown>> {
+    const client = this.requireClient();
+    return measure(() => client.mset(entries));
   }
 
   async close(): Promise<void> {

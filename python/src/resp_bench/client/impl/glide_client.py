@@ -68,6 +68,12 @@ class GlideBenchmarkClient(AsyncBenchmarkClient):
     async def set(self, key: str, value: bytes) -> TimedResult:
         return await self._measure(lambda: self._client.set(key, value))
 
+    async def mget(self, keys: list) -> TimedResult:
+        return await self._measure(lambda: self._client.mget(keys))
+
+    async def mset(self, mapping: dict) -> TimedResult:
+        return await self._measure(lambda: self._client.mset(mapping))
+
     async def close(self) -> None:
         if self._client is not None:
             await self._client.close()

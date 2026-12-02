@@ -126,6 +126,27 @@ public interface BenchmarkClient extends AutoCloseable {
     CompletableFuture<TimedResult<Long>> del(byte[]... keys);
 
     /**
+     * Execute an MGET command with timing measurement.
+     *
+     * @param keys the keys to read
+     * @return CompletableFuture containing TimedResult with the number of values returned and latency
+     */
+    default CompletableFuture<TimedResult<Integer>> mget(byte[][] keys) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException(getDriverId() + " does not implement MGET"));
+    }
+
+    /**
+     * Execute an MSET command (every key set to {@code value}) with timing measurement.
+     *
+     * @param keys the keys to write
+     * @param value the value for every key
+     * @return CompletableFuture containing TimedResult with execution latency
+     */
+    default CompletableFuture<TimedResult<Void>> mset(byte[][] keys, byte[] value) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException(getDriverId() + " does not implement MSET"));
+    }
+
+    /**
      * Flush all keys from the current database (use with caution).
      * 
      * @return CompletableFuture containing TimedResult with execution latency

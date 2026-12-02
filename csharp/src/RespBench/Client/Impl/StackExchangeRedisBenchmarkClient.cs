@@ -86,21 +86,27 @@ public class StackExchangeRedisBenchmarkClient : IBenchmarkClient
         _connected = true;
     }
 
-    public Task<TimedResult<object?>> Set(byte[] key, byte[] value)
-    {
-        return AsyncHelper.TimedVoid(() =>
-        {
-            _db!.StringSet((RedisKey)key, (RedisValue)value);
-        });
-    }
+    // Async API: the engine keeps pipeline_depth calls in flight on one multiplexer; the sync API would serialize them.
+    public Task<TimedResult<object?>> Set(byte[] key, byte[] value) =>
+        AsyncHelper.TimedVoidAsync(() => _db!.StringSetAsync((RedisKey)key, (RedisValue)value));
 
-    public Task<TimedResult<byte[]?>> Get(byte[] key)
-    {
-        return AsyncHelper.Timed<byte[]?>(() =>
+    public Task<TimedResult<byte[]?>> Get(byte[] key) =>
+        AsyncHelper.TimedAsync<byte[]?>(async () =>
         {
-            RedisValue result = _db!.StringGet((RedisKey)key);
+            RedisValue result = await _db!.StringGetAsync((RedisKey)key).ConfigureAwait(false);
             return result.IsNullOrEmpty ? null : (byte[])result!;
         });
+
+    public Task<TimedResult<object?>> MGet(byte[][] keys)
+    {
+        var ks = keys.Select(k => (RedisKey)k).ToArray();
+        return AsyncHelper.TimedVoidAsync(() => _db!.StringGetAsync(ks));
+    }
+
+    public Task<TimedResult<object?>> MSet(byte[][] keys, byte[] value)
+    {
+        var kv = keys.Select(k => new KeyValuePair<RedisKey, RedisValue>(k, value)).ToArray();
+        return AsyncHelper.TimedVoidAsync(() => _db!.StringSetAsync(kv));
     }
 
     public Task<TimedResult<string?>> Ping()

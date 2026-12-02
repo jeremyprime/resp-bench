@@ -1,0 +1,19 @@
+{
+    "description": "Adoption tier 5 (e): 80/20 GET/SET 512 B, standalone over TLS. GLIDE trusts the test CA through tls.ca_cert_path; Jedis/Lettuce through the JVM truststore, so run with JAVA_TOOL_OPTIONS='-Djavax.net.ssl.trustStore=work/adoption-tls/truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12' exported (an env dimension can't carry it: the '/' lands in the series label, which the runner uses as a file name)",
+    "x_axis": "connections",
+    "workload_template": "configs/workloads/reference/basic-standalone-single-client-10-secs.json",
+    "iterations": 5,
+    "dimensions": {
+        "connections": [
+            1,
+            4,
+            16,
+            64
+        ],
+        "driver_config": [
+            "configs/drivers/adoption/jedis-tls.json",
+            "configs/drivers/adoption/lettuce-tls.json",
+            "configs/drivers/adoption/valkey-glide-tls.json"
+        ]
+    }
+}

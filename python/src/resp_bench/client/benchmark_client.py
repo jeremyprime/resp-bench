@@ -83,6 +83,12 @@ class AsyncBenchmarkClient(ABC):
     async def set(self, key: str, value: bytes) -> TimedResult:
         """Execute SET, returning a timed result with value ``OK``."""
 
+    async def mget(self, keys: list) -> TimedResult:
+        raise NotImplementedError(f"{type(self).__name__} does not support MGET")
+
+    async def mset(self, mapping: dict) -> TimedResult:
+        raise NotImplementedError(f"{type(self).__name__} does not support MSET")
+
     @abstractmethod
     async def close(self) -> None:
         """Close the connection."""

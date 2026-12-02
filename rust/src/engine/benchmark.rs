@@ -399,12 +399,20 @@ impl Benchmark {
             // PING consumes no key (matching the Java reference), so advancing
             // the generator for it would shift every later key and leave holes in
             // the keyspace. Only draw a key for key-consuming commands.
-            let key = if consumes_key(command) {
-                key_gen.lock().unwrap().next_key()
+            let result = if let Some(n) = command.keys_per_call() {
+                let keys: Vec<String> = {
+                    let mut g = key_gen.lock().unwrap();
+                    (0..n).map(|_| g.next_key()).collect()
+                };
+                command.execute_multi(client, &keys)
             } else {
-                String::new()
+                let key = if consumes_key(command) {
+                    key_gen.lock().unwrap().next_key()
+                } else {
+                    String::new()
+                };
+                command.execute(client, &key)
             };
-            let result = command.execute(client, &key);
             let success = result.success;
             collector.record(&result);
 

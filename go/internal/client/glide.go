@@ -8,7 +8,18 @@ import (
 	"github.com/resp-bench/go/internal/config"
 	glide "github.com/valkey-io/valkey-glide/go/v2"
 	glideconfig "github.com/valkey-io/valkey-glide/go/v2/config"
+	"github.com/valkey-io/valkey-glide/go/v2/models"
 )
+
+// glideCmds is the slice of *glide.Client / *glide.ClusterClient this driver uses.
+type glideCmds interface {
+	Ping(ctx context.Context) (string, error)
+	Get(ctx context.Context, key string) (models.Result[string], error)
+	Set(ctx context.Context, key string, value string) (string, error)
+	MGet(ctx context.Context, keys []string) ([]models.Result[string], error)
+	MSet(ctx context.Context, kv map[string]string) (string, error)
+	Close()
+}
 
 // glideOtelOnce serializes the very first GLIDE command per process.
 //
@@ -28,7 +39,7 @@ var glideOtelOnce sync.Once
 // the wire without opening extra connections. SocketsPerClient is therefore 1
 // at any depth and Prime is a no-op.
 type GlideClient struct {
-	client *glide.Client
+	client glideCmds
 	ctx    context.Context
 }
 
@@ -58,6 +69,9 @@ func (c *GlideClient) DriverDetails() map[string]any {
 
 // Connect builds the GLIDE client and connects (GLIDE connects on NewClient).
 func (c *GlideClient) Connect(host string, port int, cfg config.DriverConfig) error {
+	if cfg.Mode == "cluster" {
+		return c.connectCluster(host, port, cfg)
+	}
 	conf := glideconfig.NewClientConfiguration().
 		WithAddress(&glideconfig.NodeAddress{Host: host, Port: port})
 
@@ -80,7 +94,29 @@ func (c *GlideClient) Connect(host string, port int, cfg config.DriverConfig) er
 		return err
 	}
 	c.client = cl
+	return c.afterConnect()
+}
 
+// connectCluster is Connect for mode "cluster" (TLS/timeout as standalone; auth unsupported here).
+func (c *GlideClient) connectCluster(host string, port int, cfg config.DriverConfig) error {
+	conf := glideconfig.NewClusterClientConfiguration().
+		WithAddress(&glideconfig.NodeAddress{Host: host, Port: port})
+	if tlsEnabled(cfg) {
+		conf = conf.WithUseTLS(true)
+	}
+	if cfg.CommandTimeoutMs != nil && *cfg.CommandTimeoutMs > 0 {
+		conf = conf.WithRequestTimeout(time.Duration(*cfg.CommandTimeoutMs) * time.Millisecond)
+	}
+	cl, err := glide.NewClusterClient(conf)
+	if err != nil {
+		return err
+	}
+	c.client = cl
+	return c.afterConnect()
+}
+
+func (c *GlideClient) afterConnect() error {
+	cl := c.client
 	// Force GLIDE's racy lazy OTel singleton to initialize once, single-threaded,
 	// before any concurrent command use (warmup goroutines / pipeline_depth slots).
 	glideOtelOnce.Do(func() {
@@ -125,6 +161,16 @@ func (c *GlideClient) Set(key string, value []byte) TimedResult {
 	return c.measure(func() (any, error) { return c.client.Set(c.ctx, key, string(value)) })
 }
 
+// MGet executes MGET.
+func (c *GlideClient) MGet(keys []string) TimedResult {
+	return c.measure(func() (any, error) { return c.client.MGet(c.ctx, keys) })
+}
+
+// MSet executes MSET.
+func (c *GlideClient) MSet(kv map[string]string) TimedResult {
+	return c.measure(func() (any, error) { return c.client.MSet(c.ctx, kv) })
+}
+
 // Close releases the client (GLIDE's Close does not return an error).
 func (c *GlideClient) Close() error {
 	if c.client != nil {
@@ -134,7 +180,7 @@ func (c *GlideClient) Close() error {
 }
 
 // DriverVersion returns the GLIDE Go module version.
-func (c *GlideClient) DriverVersion() string { return "valkey-glide-go/v2.5.3" }
+func (c *GlideClient) DriverVersion() string { return "valkey-glide-go/v2.6.1" }
 
 // SecondaryDriverVersion is unused for GLIDE.
 func (c *GlideClient) SecondaryDriverVersion() string { return "" }

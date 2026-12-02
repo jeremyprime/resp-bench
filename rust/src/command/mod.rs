@@ -33,6 +33,14 @@ pub enum Command {
         name: String,
         weight: f64,
     },
+    /// MGET/MSET with `settings.keys_per_call` keys; `settings.hash_tag` puts all keys in one slot.
+    Multi {
+        name: String,
+        weight: f64,
+        n: usize,
+        tag: String,
+        value: Vec<u8>,
+    },
 }
 
 impl Command {
@@ -40,15 +48,17 @@ impl Command {
         match self {
             Command::Get { weight, .. }
             | Command::Set { weight, .. }
-            | Command::Ping { weight, .. } => *weight,
+            | Command::Ping { weight, .. }
+            | Command::Multi { weight, .. } => *weight,
         }
     }
 
     pub fn name(&self) -> &str {
         match self {
-            Command::Get { name, .. } | Command::Set { name, .. } | Command::Ping { name, .. } => {
-                name
-            }
+            Command::Get { name, .. }
+            | Command::Set { name, .. }
+            | Command::Ping { name, .. }
+            | Command::Multi { name, .. } => name,
         }
     }
 
@@ -59,6 +69,7 @@ impl Command {
             Command::Get { name, .. } => (name, client.get(key)),
             Command::Set { name, value, .. } => (name, client.set(key, value)),
             Command::Ping { name, .. } => (name, client.ping()),
+            Command::Multi { .. } => unreachable!("multi-key commands use execute_multi"),
         };
         CommandResult {
             command_name: name.to_string(),
@@ -69,6 +80,29 @@ impl Command {
 }
 
 /// Whether this command consumes a generated key (PING does not).
+impl Command {
+    /// Keys a multi-key command draws per call (None for single-key commands).
+    pub fn keys_per_call(&self) -> Option<usize> {
+        match self {
+            Command::Multi { n, .. } => Some(*n),
+            _ => None,
+        }
+    }
+
+    pub fn execute_multi(&self, client: &dyn BenchmarkClient, keys: &[String]) -> CommandResult {
+        let Command::Multi { name, tag, value, .. } = self else {
+            unreachable!("execute_multi on a single-key command")
+        };
+        let keys: Vec<String> = keys.iter().map(|k| format!("{tag}{k}")).collect();
+        let result = if name == "MGET" { client.mget(&keys) } else { client.mset(&keys, value) };
+        CommandResult {
+            command_name: name.clone(),
+            latency_micros: result.latency_micros,
+            success: result.success,
+        }
+    }
+}
+
 pub fn consumes_key(cmd: &Command) -> bool {
     !matches!(cmd, Command::Ping { .. })
 }
@@ -99,6 +133,25 @@ pub(crate) fn build(config: &CommandConfig) -> Result<Command, CommandError> {
             name,
             weight: config.weight,
         }),
+        "mget" | "mset" => {
+            let s = config.settings.as_ref();
+            let n = s
+                .and_then(|m| m.get("keys_per_call"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(10) as usize;
+            let tag = s
+                .and_then(|m| m.get("hash_tag"))
+                .and_then(|v| v.as_str())
+                .filter(|t| !t.is_empty())
+                .map(|t| format!("{{{t}}}"))
+                .unwrap_or_default();
+            let value = if name == "MSET" {
+                generate_value(config.data_size_bytes.unwrap_or(64))
+            } else {
+                Vec::new()
+            };
+            Ok(Command::Multi { name, weight: config.weight, n, tag, value })
+        }
         other => Err(CommandError(format!(
             "Unknown command: {other}. Supported: {}",
             supported_commands().join(", ")

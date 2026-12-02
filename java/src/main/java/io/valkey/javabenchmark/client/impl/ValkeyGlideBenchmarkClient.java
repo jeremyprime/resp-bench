@@ -27,6 +27,8 @@ import io.valkey.javabenchmark.util.VersionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -77,6 +79,11 @@ public class ValkeyGlideBenchmarkClient implements BenchmarkClient {
                 // Configure TLS if enabled
                 if (driverConfig.isTlsEnabled()) {
                     configBuilder.useTLS(true);
+                    TlsAdvancedConfiguration tls = tlsAdvanced(driverConfig);
+                    if (tls != null) {
+                        configBuilder.advancedConfiguration(AdvancedGlideClusterClientConfiguration.builder()
+                                .tlsAdvancedConfiguration(tls).build());
+                    }
                 }
                 
                 // Configure authentication if provided
@@ -107,6 +114,11 @@ public class ValkeyGlideBenchmarkClient implements BenchmarkClient {
                 // Configure TLS if enabled
                 if (driverConfig.isTlsEnabled()) {
                     configBuilder.useTLS(true);
+                    TlsAdvancedConfiguration tls = tlsAdvanced(driverConfig);
+                    if (tls != null) {
+                        configBuilder.advancedConfiguration(AdvancedGlideClientConfiguration.builder()
+                                .tlsAdvancedConfiguration(tls).build());
+                    }
                 }
                 
                 // Configure authentication if provided
@@ -150,6 +162,16 @@ public class ValkeyGlideBenchmarkClient implements BenchmarkClient {
         } catch (Exception e) {
             throw new ClientException("Failed to connect ValkeyGlide to " + host + ":" + port, e);
         }
+    }
+
+    private static TlsAdvancedConfiguration tlsAdvanced(DriverConfig driverConfig) throws java.io.IOException {
+        String ca = driverConfig.getTls().getCaCertPath();
+        if (ca == null || ca.isEmpty()) {
+            return null;
+        }
+        return TlsAdvancedConfiguration.builder()
+                .rootCertificates(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(ca)))
+                .build();
     }
 
     @Override
@@ -208,6 +230,33 @@ public class ValkeyGlideBenchmarkClient implements BenchmarkClient {
         return AsyncHelper.timed(() -> isClusterMode
                 ? glideClusterClient.del(gsKeys).get()
                 : glideClient.del(gsKeys).get());
+    }
+
+    @Override
+    public CompletableFuture<TimedResult<Integer>> mget(byte[][] keys) {
+        GlideString[] gsKeys = new GlideString[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            gsKeys[i] = GlideString.of(keys[i]);
+        }
+        return AsyncHelper.timed(() -> (isClusterMode
+                ? glideClusterClient.mget(gsKeys).get()
+                : glideClient.mget(gsKeys).get()).length);
+    }
+
+    @Override
+    public CompletableFuture<TimedResult<Void>> mset(byte[][] keys, byte[] value) {
+        GlideString gsValue = GlideString.of(value);
+        Map<GlideString, GlideString> map = new LinkedHashMap<>(keys.length * 2);
+        for (byte[] key : keys) {
+            map.put(GlideString.of(key), gsValue);
+        }
+        return AsyncHelper.timedVoid(() -> {
+            if (isClusterMode) {
+                glideClusterClient.msetBinary(map).get();
+            } else {
+                glideClient.msetBinary(map).get();
+            }
+        });
     }
 
     @Override

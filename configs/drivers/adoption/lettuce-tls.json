@@ -1,0 +1,12 @@
+{
+    "schema_version": "1.0",
+    "description": "lettuce client - standalone over TLS (server cert signed by the valkey-glide test CA), default configuration",
+    "driver_id": "lettuce",
+    "mode": "standalone",
+    "tls": {
+        "enabled": true,
+        "ca_path": "/home/jparrpea/src/valkey-glide-jeremy/utils/tls_crts/ca.crt",
+        "ca_cert_path": "/home/jparrpea/src/valkey-glide-jeremy/utils/tls_crts/ca.crt"
+    },
+    "specific_driver_config": {}
+}

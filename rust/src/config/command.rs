@@ -9,4 +9,6 @@ pub struct CommandConfig {
     pub weight: f64,
     #[serde(default)]
     pub data_size_bytes: Option<usize>,
+    #[serde(default)]
+    pub settings: Option<serde_json::Map<String, serde_json::Value>>,
 }

@@ -48,6 +48,10 @@ public interface IBenchmarkClient : IDisposable
     /// <summary>Flush all keys from the current database.</summary>
     Task<TimedResult<object?>> FlushDb();
 
+    Task<TimedResult<object?>> MGet(byte[][] keys) => throw new NotSupportedException($"{DriverId}: MGET");
+
+    Task<TimedResult<object?>> MSet(byte[][] keys, byte[] value) => throw new NotSupportedException($"{DriverId}: MSET");
+
     /// <summary>Notify the client that the engine is entering/leaving warmup mode.</summary>
     void SetWarmupMode(bool warmup) { }
 

@@ -17,10 +17,10 @@ module RespBench
         def connect(host, port, config)
           @config = config
 
+          # No `timeout:`: valkey-glide-rb reads it in seconds (default 5.0), so the old 500 meant 500 s.
           options = {
             host: host,
-            port: port,
-            timeout: 500 # request timeout in milliseconds (protobuf uint32)
+            port: port
           }
 
           # Handle TLS configuration
@@ -38,7 +38,8 @@ module RespBench
           # Create client based on mode
           @client = case config.mode
                     when "cluster"
-                      Valkey.new(cluster: ["valkey://#{host}:#{port}"], **options.except(:host, :port))
+                      # valkey-glide-rb ignores redis-rb's `cluster:` option (it then dials 127.0.0.1:6379)
+                      Valkey.new(nodes: [{ host: host, port: port }], cluster_mode: true, **options.except(:host, :port))
                     else
                       Valkey.new(**options)
                     end
@@ -64,6 +65,15 @@ module RespBench
 
         def set(key, value)
           measure { @client.set(key, value) }
+        end
+
+        def mget(keys)
+          measure { @client.mget(*keys) }
+        end
+
+        def mset(keys, value)
+          kv = keys.flat_map { |k| [k, value] }
+          measure { @client.mset(*kv) }
         end
 
         def del(key)

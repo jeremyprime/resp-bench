@@ -1,0 +1,15 @@
+{
+    "description": "Adoption tier 5 #7780 attribution: GLIDE only, 50/50 MGET/MSET 1000 keys in one slot; run once per GLIDE jar (2.5.3, 2.6.0)",
+    "x_axis": "connections",
+    "workload_template": "configs/workloads/adoption/mget-mset-1000-sameslot-10-secs.json",
+    "iterations": 5,
+    "dimensions": {
+        "connections": [
+            1,
+            16
+        ],
+        "driver_config": [
+            "configs/drivers/adoption/valkey-glide-cluster.json"
+        ]
+    }
+}

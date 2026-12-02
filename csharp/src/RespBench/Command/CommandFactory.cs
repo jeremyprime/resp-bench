@@ -18,6 +18,8 @@ public static class CommandFactory
         RegisterCommand("set", "SET key value", () => new SetCommand());
         RegisterCommand("get", "GET key", () => new GetCommand());
         RegisterCommand("ping", "PING [message]", () => new PingCommand());
+        RegisterCommand("mget", "MGET key [key ...]", () => new MultiKeyCommand("MGET"));
+        RegisterCommand("mset", "MSET key value [key value ...]", () => new MultiKeyCommand("MSET"));
     }
 
     public static void RegisterCommand(string commandName, string description, Func<ICommand> factory)

@@ -20,7 +20,7 @@ impl std::error::Error for CommandError {}
 
 /// Command names this engine can execute.
 pub fn supported_commands() -> Vec<&'static str> {
-    vec!["ping", "get", "set"]
+    vec!["ping", "get", "set", "mget", "mset"]
 }
 
 /// Build all commands for a phase, preserving order.
